@@ -92,7 +92,7 @@ fun MayaScreen() {
                                             })
                                         })
                                         put("temperature", 0.1)
-                                        put("max_tokens", 120)
+                                        put("max_tokens", 60)
                                     }
 
                                     val connection = (URL(
