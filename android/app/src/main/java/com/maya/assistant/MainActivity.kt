@@ -84,15 +84,15 @@ fun MayaScreen() {
                                         put("messages", JSONArray().apply {
                                             put(JSONObject().apply {
                                                 put("role", "system")
-                                                put("content", "तुम Maya हो। सरल और स्वाभाविक हिंदी में जवाब दो।")
+                                                put("content", "तुम Maya हो। सरल और स्वाभाविक हिंदी में जवाब दो। हमेशा सही और छोटे जवाब दो। गणित में सही उत्तर दो।")
                                             })
                                             put(JSONObject().apply {
                                                 put("role", "user")
                                                 put("content", question)
                                             })
                                         })
-                                        put("temperature", 0.7)
-                                        put("max_tokens", 300)
+                                        put("temperature", 0.1)
+                                        put("max_tokens", 120)
                                     }
 
                                     val connection = (URL(
