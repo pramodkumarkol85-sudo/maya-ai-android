@@ -21,3 +21,9 @@ backup/
 memory*.backup*
 memory*.before*
 memory*.safe_backup
+
+# Maya Cloudflare backend local files
+cloudflare-backend/node_modules/
+cloudflare-backend/.dev.vars
+cloudflare-backend/.env
+cloudflare-backend/.env.*

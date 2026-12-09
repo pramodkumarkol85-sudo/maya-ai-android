@@ -1,0 +1,7 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "maya-ai-backend-test",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-09",
+  "workers_dev": true
+}
