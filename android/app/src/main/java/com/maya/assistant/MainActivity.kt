@@ -36,6 +36,50 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private fun handleLocalMemory(context: android.content.Context, question: String): String? {
+    val prefs = context.getSharedPreferences("maya_memory", android.content.Context.MODE_PRIVATE)
+
+    if (!prefs.contains("user_name")) {
+        prefs.edit().putString("user_name", "Pramod").apply()
+    }
+
+    val q = question.trim()
+    val lower = q.lowercase(Locale.ROOT)
+
+    val asksName = lower.contains("mera naam kya hai") ||
+        q.contains("मेरा नाम क्या है") ||
+        lower.contains("what is my name") ||
+        lower.contains("mera naam batao")
+
+    if (asksName) {
+        val name = prefs.getString("user_name", "Pramod") ?: "Pramod"
+        return "आपका नाम $name है।"
+    }
+
+    val patterns = listOf(
+        Regex("""(?i)^(?:maya[\s,]*)?(?:mera naam|my name is)\s+(.+?)\s*(?:hai)?[.!?।]*$"""),
+        Regex("""^मेरा नाम\s+(.+?)\s*(?:है)?[.!?।]*$""")
+    )
+
+    for (pattern in patterns) {
+        val match = pattern.find(q) ?: continue
+        val name = match.groupValues[1].trim()
+            .replace(Regex("""(?i)\s+hai$"""), "")
+            .replace(Regex("""\s+है$"""), "")
+            .trim()
+            .trimEnd('.', '!', '?', '।')
+
+        if (name.length in 2..30 &&
+            Regex("""[\p{L}][\p{L}\s'-]*""").matches(name)
+        ) {
+            prefs.edit().putString("user_name", name).apply()
+            return "ठीक है, मैंने आपका नाम $name याद रख लिया है।"
+        }
+    }
+
+    return null
+}
+
 @Composable
 fun MayaScreen() {
     val context = LocalContext.current
@@ -166,6 +210,10 @@ fun MayaScreen() {
 
                             Thread {
                                 val answer = try {
+                                    val localMemoryAnswer = handleLocalMemory(context, question)
+                                    if (localMemoryAnswer != null) {
+                                        localMemoryAnswer
+                                    } else {
                                     val payload = JSONObject().apply {
                                         put("messages", JSONArray().apply {
                                             put(JSONObject().apply {
@@ -222,6 +270,7 @@ fun MayaScreen() {
                                             .trim()
                                     } finally {
                                         connection.disconnect()
+                                    }
                                     }
                                 } catch (e: Exception) {
                                     "माफ़ कीजिए, AI से जवाब नहीं मिला। ${e.message ?: "कनेक्शन जाँचें।"}"
