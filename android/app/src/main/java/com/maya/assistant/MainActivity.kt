@@ -10,24 +10,31 @@ import android.os.Looper
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import org.json.JSONArray
-import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
+import org.json.JSONArray
+import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -145,152 +152,165 @@ fun MayaScreen() {
         }
     }
 
-    MaterialTheme {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(16.dp)
-        ) {
-            Text("Maya AI", style = MaterialTheme.typography.headlineLarge)
-            Text("आपकी हिंदी सहायक", style = MaterialTheme.typography.bodyMedium)
-            Spacer(modifier = Modifier.height(16.dp))
-
-            LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth()
-            ) {
-                items(messages) { item ->
-                    Text(item, modifier = Modifier.padding(vertical = 8.dp))
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = Color(0xFFB388FF),
+            background = Color(0xFF080B35),
+            surface = Color(0xFF17134B),
+            onSurface = Color.White
+        )
+    ) {
+        Surface(Modifier.fillMaxSize(), color = Color(0xFF080B35)) {
+            Column(Modifier.fillMaxSize().padding(14.dp)) {
+                Surface(
+                    Modifier.fillMaxWidth(),
+                    color = Color(0xFF21134F),
+                    shape = RoundedCornerShape(24.dp)
+                ) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            painter = painterResource(R.drawable.maya_avatar),
+                            contentDescription = "Maya",
+                            modifier = Modifier.size(76.dp).clip(CircleShape),
+                            contentScale = ContentScale.Crop
+                        )
+                        Spacer(Modifier.width(14.dp))
+                        Column {
+                            Text("Maya AI ♡", style = MaterialTheme.typography.headlineMedium, color = Color.White)
+                            Text("आपकी हिंदी AI साथी", color = Color(0xFFD8C7FF))
+                            Text("● ऑनलाइन", color = Color(0xFF78F0A5))
+                        }
+                    }
                 }
-            }
 
-            if (isLoading) {
-                Text("Maya सोच रही है...")
-            }
+                Spacer(Modifier.height(14.dp))
+                Text("नमस्ते! मैं Maya हूँ ❤️", color = Color(0xFFE4D5FF), style = MaterialTheme.typography.titleMedium)
+                Text("आप मुझसे कुछ भी पूछ सकते हैं।", color = Color(0xFFBDB5E8))
+                Spacer(Modifier.height(12.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Button(
-                    enabled = !isLoading,
-                    onClick = {
-                        if (
-                            ContextCompat.checkSelfPermission(
-                                context,
-                                Manifest.permission.RECORD_AUDIO
-                            ) == PackageManager.PERMISSION_GRANTED
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(messages) { item ->
+                        val isUser = item.startsWith("आप:")
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
                         ) {
-                            startListening()
-                        } else {
-                            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            Surface(
+                                color = if (isUser) Color(0xFF5631A8) else Color(0xFF211B55),
+                                shape = RoundedCornerShape(20.dp),
+                                modifier = Modifier.widthIn(max = 300.dp)
+                            ) {
+                                Text(
+                                    item.removePrefix("आप:").removePrefix("Maya:").trim(),
+                                    Modifier.padding(14.dp),
+                                    color = Color.White
+                                )
+                            }
                         }
                     }
-                ) {
-                    Text("🎤")
                 }
 
-                Spacer(modifier = Modifier.width(6.dp))
+                if (isLoading) {
+                    Text("✨ Maya सोच रही है...", color = Color(0xFFD8C7FF), modifier = Modifier.padding(vertical = 8.dp))
+                }
 
-                OutlinedTextField(
-                    value = message,
-                    onValueChange = { message = it },
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text("यहाँ लिखें...") },
-                    enabled = !isLoading
-                )
-
-                Spacer(modifier = Modifier.width(6.dp))
-
-                Button(
-                    enabled = !isLoading && message.isNotBlank(),
-                    onClick = {
-                        val question = message.trim()
-                        if (question.isNotEmpty()) {
-                            messages = messages + "आप: $question"
-                            message = ""
-                            isLoading = true
-
-                            Thread {
-                                val answer = try {
-                                    val localMemoryAnswer = handleLocalMemory(context, question)
-                                    if (localMemoryAnswer != null) {
-                                        localMemoryAnswer
-                                    } else {
-                                    val payload = JSONObject().apply {
-                                        put("messages", JSONArray().apply {
-                                            put(JSONObject().apply {
-                                                put("role", "system")
-                                                put("content", "तुम Maya हो। सरल और स्वाभाविक हिंदी में जवाब दो। हमेशा सही और छोटे जवाब दो। गणित में सही उत्तर दो।")
-                                            })
-                                            put(JSONObject().apply {
-                                                put("role", "user")
-                                                put("content", question)
-                                            })
-                                        })
-                                        put("temperature", 0.1)
-                                        put("max_tokens", 60)
-                                    }
-
-                                    val connection = (URL(
-                                        "http://127.0.0.1:45829/v1/chat/completions"
-                                    ).openConnection() as HttpURLConnection).apply {
-                                        requestMethod = "POST"
-                                        connectTimeout = 10000
-                                        readTimeout = 180000
-                                        doOutput = true
-                                        setRequestProperty(
-                                            "Content-Type",
-                                            "application/json"
-                                        )
-                                    }
-
-                                    try {
-                                        connection.outputStream.use {
-                                            it.write(payload.toString().toByteArray(Charsets.UTF_8))
-                                        }
-
-                                        val code = connection.responseCode
-                                        val stream = if (code in 200..299) {
-                                            connection.inputStream
-                                        } else {
-                                            connection.errorStream
-                                        }
-
-                                        val response = stream.bufferedReader().use {
-                                            it.readText()
-                                        }
-
-                                        if (code !in 200..299) {
-                                            throw Exception("Server Error $code: $response")
-                                        }
-
-                                        JSONObject(response)
-                                            .getJSONArray("choices")
-                                            .getJSONObject(0)
-                                            .getJSONObject("message")
-                                            .getString("content")
-                                            .trim()
-                                    } finally {
-                                        connection.disconnect()
-                                    }
-                                    }
-                                } catch (e: Exception) {
-                                    "माफ़ कीजिए, AI से जवाब नहीं मिला। ${e.message ?: "कनेक्शन जाँचें।"}"
-                                }
-
-                                mainHandler.post {
-                                    messages = messages + "Maya: $answer"
-                                    speechEngine.value?.speak(
-                                        answer,
-                                        TextToSpeech.QUEUE_FLUSH,
-                                        null,
-                                        "maya-answer"
-                                    )
-                                    isLoading = false
-                                }
-                            }.start()
-                        }
-                    }
+                Surface(
+                    Modifier.fillMaxWidth(),
+                    color = Color(0xFF17134B),
+                    shape = RoundedCornerShape(26.dp)
                 ) {
-                    Text("भेजें")
+                    Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Button(
+                            enabled = !isLoading,
+                            onClick = {
+                                if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                    startListening()
+                                } else {
+                                    permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF713FE0))
+                        ) { Text("🎤") }
+
+                        Spacer(Modifier.width(6.dp))
+                        OutlinedTextField(
+                            value = message,
+                            onValueChange = { message = it },
+                            modifier = Modifier.weight(1f),
+                            placeholder = { Text("Maya से बात करें...") },
+                            enabled = !isLoading,
+                            shape = RoundedCornerShape(20.dp),
+                            singleLine = true
+                        )
+                        Spacer(Modifier.width(6.dp))
+
+                        Button(
+                            enabled = !isLoading && message.isNotBlank(),
+                            onClick = {
+                                val question = message.trim()
+                                if (question.isNotEmpty()) {
+                                    messages = messages + "आप: $question"
+                                    message = ""
+                                    isLoading = true
+
+                                    Thread {
+                                        val answer = try {
+                                            val localMemoryAnswer = handleLocalMemory(context, question)
+                                            if (localMemoryAnswer != null) {
+                                                localMemoryAnswer
+                                            } else {
+                                                val payload = JSONObject().apply {
+                                                    put("messages", JSONArray().apply {
+                                                        put(JSONObject().apply {
+                                                            put("role", "system")
+                                                            put("content", "तुम Maya हो। सरल और स्वाभाविक हिंदी में जवाब दो। हमेशा सही और छोटे जवाब दो। गणित में सही उत्तर दो।")
+                                                        })
+                                                        put(JSONObject().apply {
+                                                            put("role", "user")
+                                                            put("content", question)
+                                                        })
+                                                    })
+                                                    put("temperature", 0.1)
+                                                    put("max_tokens", 60)
+                                                }
+                                                val connection = (URL("http://127.0.0.1:45829/v1/chat/completions").openConnection() as HttpURLConnection).apply {
+                                                    requestMethod = "POST"
+                                                    connectTimeout = 10000
+                                                    readTimeout = 180000
+                                                    doOutput = true
+                                                    setRequestProperty("Content-Type", "application/json")
+                                                }
+                                                try {
+                                                    connection.outputStream.use {
+                                                        it.write(payload.toString().toByteArray(Charsets.UTF_8))
+                                                    }
+                                                    val code = connection.responseCode
+                                                    val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                                                    val response = stream.bufferedReader().use { it.readText() }
+                                                    if (code !in 200..299) throw Exception("Server Error $code: $response")
+                                                    JSONObject(response).getJSONArray("choices").getJSONObject(0)
+                                                        .getJSONObject("message").getString("content").trim()
+                                                } finally {
+                                                    connection.disconnect()
+                                                }
+                                            }
+                                        } catch (e: Exception) {
+                                            "माफ़ कीजिए, AI से जवाब नहीं मिला। ${e.message ?: "कनेक्शन जाँचें।"}"
+                                        }
+                                        mainHandler.post {
+                                            messages = messages + "Maya: $answer"
+                                            speechEngine.value?.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "maya-answer")
+                                            isLoading = false
+                                        }
+                                    }.start()
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF713FE0))
+                        ) { Text("भेजें") }
+                    }
                 }
             }
         }
