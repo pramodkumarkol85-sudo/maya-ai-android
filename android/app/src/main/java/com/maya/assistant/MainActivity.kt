@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -20,11 +21,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -99,12 +103,29 @@ fun MayaScreen() {
 
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val speechEngine = remember { mutableStateOf<TextToSpeech?>(null) }
+    val isSpeaking = remember { mutableStateOf(false) }
+    val avatarScale by animateFloatAsState(
+        targetValue = if (isSpeaking.value) 1.08f else 1f,
+        animationSpec = tween(durationMillis = 450),
+        label = "mayaAvatarScale"
+    )
 
     DisposableEffect(context) {
         var engine: TextToSpeech? = null
         engine = TextToSpeech(context) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 engine?.language = Locale("hi", "IN")
+                engine?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {
+                        mainHandler.post { isSpeaking.value = true }
+                    }
+                    override fun onDone(utteranceId: String?) {
+                        mainHandler.post { isSpeaking.value = false }
+                    }
+                    override fun onError(utteranceId: String?) {
+                        mainHandler.post { isSpeaking.value = false }
+                    }
+                })
             }
         }
         speechEngine.value = engine
@@ -171,7 +192,7 @@ fun MayaScreen() {
                         Image(
                             painter = painterResource(R.drawable.maya_avatar),
                             contentDescription = "Maya",
-                            modifier = Modifier.size(76.dp).clip(CircleShape),
+                            modifier = Modifier.size(76.dp).graphicsLayer(scaleX = avatarScale, scaleY = avatarScale).clip(CircleShape),
                             contentScale = ContentScale.Crop
                         )
                         Spacer(Modifier.width(14.dp))
