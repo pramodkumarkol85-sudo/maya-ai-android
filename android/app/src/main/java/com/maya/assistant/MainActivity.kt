@@ -47,6 +47,31 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private fun handleLocalMath(question: String): String? {
+    val q = question.trim()
+    val pattern = Regex(
+        """(?i)^(?:maya[\s,]*)?(?:solve\s*)?(-?\d+(?:\.\d+)?)\s*([+\-*/×÷])\s*(-?\d+(?:\.\d+)?)(?:\s*(?:kitna\s+(?:hota\s+hai|hoga)|कितना\s+(?:होता\s+है|होगा)|हल\s+करो))?[?.!।]*$"""
+    )
+    val match = pattern.matchEntire(q) ?: return null
+    val left = match.groupValues[1].toBigDecimalOrNull() ?: return null
+    val right = match.groupValues[3].toBigDecimalOrNull() ?: return null
+
+    val result = when (match.groupValues[2]) {
+        "+" -> left.add(right)
+        "-" -> left.subtract(right)
+        "*", "×" -> left.multiply(right)
+        "/", "÷" -> {
+            if (right.compareTo(java.math.BigDecimal.ZERO) == 0) {
+                return "शून्य से भाग नहीं किया जा सकता।"
+            }
+            left.divide(right, 8, java.math.RoundingMode.HALF_UP)
+        }
+        else -> return null
+    }
+
+    return "जवाब है: ${result.stripTrailingZeros().toPlainString()}"
+}
+
 private fun handleLocalMemory(context: android.content.Context, question: String): String? {
     val prefs = context.getSharedPreferences("maya_memory", android.content.Context.MODE_PRIVATE)
 
@@ -279,9 +304,9 @@ fun MayaScreen() {
 
                                     Thread {
                                         val answer = try {
-                                            val localMemoryAnswer = handleLocalMemory(context, question)
-                                            if (localMemoryAnswer != null) {
-                                                localMemoryAnswer
+                                            val localAnswer = handleLocalMath(question) ?: handleLocalMemory(context, question)
+                                            if (localAnswer != null) {
+                                                localAnswer
                                             } else {
                                                 val payload = JSONObject().apply {
                                                     put("messages", JSONArray().apply {
