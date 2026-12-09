@@ -1,10 +1,18 @@
 package com.maya.assistant
 
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -12,11 +20,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -27,6 +38,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun MayaScreen() {
+    val context = LocalContext.current
+
     var message by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
     var messages by remember {
@@ -34,6 +47,59 @@ fun MayaScreen() {
     }
 
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    val speechEngine = remember { mutableStateOf<TextToSpeech?>(null) }
+
+    DisposableEffect(context) {
+        var engine: TextToSpeech? = null
+        engine = TextToSpeech(context) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                engine?.language = Locale("hi", "IN")
+            }
+        }
+        speechEngine.value = engine
+
+        onDispose {
+            engine?.stop()
+            engine?.shutdown()
+            speechEngine.value = null
+        }
+    }
+
+    val speechLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+
+            if (!spoken.isNullOrBlank()) {
+                message = spoken
+            }
+        }
+    }
+
+    val startListening = {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(
+                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+            )
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Maya से बोलिए")
+        }
+        speechLauncher.launch(intent)
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            startListening()
+        } else {
+            messages = messages + "Maya: माइक्रोफोन की अनुमति नहीं मिली।"
+        }
+    }
 
     MaterialTheme {
         Column(
@@ -59,6 +125,26 @@ fun MayaScreen() {
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Button(
+                    enabled = !isLoading,
+                    onClick = {
+                        if (
+                            ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.RECORD_AUDIO
+                            ) == PackageManager.PERMISSION_GRANTED
+                        ) {
+                            startListening()
+                        } else {
+                            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    }
+                ) {
+                    Text("🎤")
+                }
+
+                Spacer(modifier = Modifier.width(6.dp))
+
                 OutlinedTextField(
                     value = message,
                     onValueChange = { message = it },
@@ -67,7 +153,7 @@ fun MayaScreen() {
                     enabled = !isLoading
                 )
 
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
 
                 Button(
                     enabled = !isLoading && message.isNotBlank(),
@@ -143,6 +229,12 @@ fun MayaScreen() {
 
                                 mainHandler.post {
                                     messages = messages + "Maya: $answer"
+                                    speechEngine.value?.speak(
+                                        answer,
+                                        TextToSpeech.QUEUE_FLUSH,
+                                        null,
+                                        "maya-answer"
+                                    )
                                     isLoading = false
                                 }
                             }.start()
