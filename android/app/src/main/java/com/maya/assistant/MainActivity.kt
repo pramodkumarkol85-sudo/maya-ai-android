@@ -72,6 +72,20 @@ private fun handleLocalMath(question: String): String? {
     return "जवाब है: ${result.stripTrailingZeros().toPlainString()}"
 }
 
+private fun handleLocalKnowledge(question: String): String? {
+    val q = question.trim().lowercase(Locale.ROOT)
+        .trim()
+
+    val asksIndiaCapital =
+        q.contains("bharat ki rajdhani") ||
+        q.contains("india ki capital") ||
+        q.contains("capital of india") ||
+        q.contains("भारत की राजधानी") ||
+        q.contains("भारत की कैपिटल")
+
+    return if (asksIndiaCapital) "भारत की राजधानी नई दिल्ली है।" else null
+}
+
 private fun handleLocalMemory(context: android.content.Context, question: String): String? {
     val prefs = context.getSharedPreferences("maya_memory", android.content.Context.MODE_PRIVATE)
 
@@ -304,7 +318,7 @@ fun MayaScreen() {
 
                                     Thread {
                                         val answer = try {
-                                            val localAnswer = handleLocalMath(question) ?: handleLocalMemory(context, question)
+                                            val localAnswer = handleLocalMath(question) ?: handleLocalKnowledge(question) ?: handleLocalMemory(context, question)
                                             if (localAnswer != null) {
                                                 localAnswer
                                             } else {
