@@ -33,6 +33,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import coil.ImageLoader
+import coil.compose.AsyncImage
+import coil.decode.ImageDecoderDecoder
 import androidx.core.content.ContextCompat
 import java.net.HttpURLConnection
 import java.net.URL
@@ -187,6 +190,11 @@ private fun handleLocalMemory(context: android.content.Context, question: String
 @Composable
 fun MayaScreen() {
     val context = LocalContext.current
+    val imageLoader = remember(context) {
+        ImageLoader.Builder(context)
+            .components { add(ImageDecoderDecoder.Factory()) }
+            .build()
+    }
 
     var message by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
@@ -282,11 +290,12 @@ fun MayaScreen() {
                     shape = RoundedCornerShape(24.dp)
                 ) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Image(
-                            painter = painterResource(R.drawable.maya_avatar),
-                            contentDescription = "Maya",
-                            modifier = Modifier.size(76.dp).graphicsLayer(scaleX = avatarScale, scaleY = avatarScale).clip(CircleShape),
-                            contentScale = ContentScale.Crop
+                        AsyncImage(
+                            model = R.drawable.maya_dance,
+                            imageLoader = imageLoader,
+                            contentDescription = "Maya dancing avatar",
+                            modifier = Modifier.size(96.dp).graphicsLayer(scaleX = avatarScale, scaleY = avatarScale),
+                            contentScale = ContentScale.Fit
                         )
                         Spacer(Modifier.width(14.dp))
                         Column {
