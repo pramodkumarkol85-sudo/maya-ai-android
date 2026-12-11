@@ -291,7 +291,7 @@ fun MayaScreen() {
                 ) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         AsyncImage(
-                            model = R.drawable.maya_dance,
+                            model = R.raw.maya_dance,
                             imageLoader = imageLoader,
                             contentDescription = "Maya dancing avatar",
                             modifier = Modifier.size(96.dp).graphicsLayer(scaleX = avatarScale, scaleY = avatarScale),
