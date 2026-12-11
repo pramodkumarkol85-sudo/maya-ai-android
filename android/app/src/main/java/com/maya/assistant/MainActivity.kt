@@ -86,6 +86,60 @@ private fun handleLocalKnowledge(question: String): String? {
     return if (asksIndiaCapital) "भारत की राजधानी नई दिल्ली है।" else null
 }
 
+
+private fun fetchWikipediaAnswer(question: String): String? {
+    val q = question.trim()
+    val lower = q.lowercase(Locale.ROOT)
+
+    // निजी सवालों को सार्वजनिक खोज सेवा पर न भेजें।
+    if (lower.contains("mera naam") || lower.contains("my name") ||
+        q.contains("मेरा नाम") || lower.startsWith("mujhe ") ||
+        lower.startsWith("main ")) return null
+
+    fun getJson(address: String): JSONObject? {
+        var connection: HttpURLConnection? = null
+        return try {
+            val conn = (URL(address).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 5000
+                readTimeout = 7000
+                setRequestProperty("User-Agent", "MayaAI/1.0 (Android)")
+            }
+            connection = conn
+            if (conn.responseCode !in 200..299) null
+            else JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+        } catch (_: Exception) {
+            null
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    return try {
+        val encodedQuery = java.net.URLEncoder.encode(q.take(180), "UTF-8")
+        val searchUrl =
+            "https://hi.wikipedia.org/w/api.php?action=query&list=search&srsearch=$encodedQuery&format=json&utf8=1&srlimit=1"
+        val search = getJson(searchUrl) ?: return null
+        val results = search.getJSONObject("query").getJSONArray("search")
+        if (results.length() == 0) return null
+
+        val title = results.getJSONObject(0).getString("title")
+        val encodedTitle = java.net.URLEncoder.encode(title, "UTF-8")
+        val detailUrl =
+            "https://hi.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exintro=1&exsentences=3&titles=$encodedTitle&format=json"
+        val details = getJson(detailUrl) ?: return null
+        val pages = details.getJSONObject("query").getJSONObject("pages")
+        val keys = pages.keys()
+        if (!keys.hasNext()) return null
+
+        val extract = pages.getJSONObject(keys.next()).optString("extract").trim()
+        if (extract.length < 25) null
+        else "विकिपीडिया के अनुसार: ${extract.take(650)}"
+    } catch (_: Exception) {
+        null
+    }
+}
+
 private fun handleLocalMemory(context: android.content.Context, question: String): String? {
     val prefs = context.getSharedPreferences("maya_memory", android.content.Context.MODE_PRIVATE)
 
@@ -318,7 +372,7 @@ fun MayaScreen() {
 
                                     Thread {
                                         val answer = try {
-                                            val localAnswer = handleLocalMath(question) ?: handleLocalKnowledge(question) ?: handleLocalMemory(context, question)
+                                            val localAnswer = handleLocalMath(question) ?: handleLocalKnowledge(question) ?: handleLocalMemory(context, question) ?: fetchWikipediaAnswer(question)
                                             if (localAnswer != null) {
                                                 localAnswer
                                             } else {
